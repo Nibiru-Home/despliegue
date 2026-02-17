@@ -1,0 +1,128 @@
+services:
+
+  nginx-proxy:
+    image: jwilder/nginx-proxy:alpine
+    container_name: nginx-proxy
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+    networks:
+      - proxy_red
+
+  tienda-admin-front:
+    build:
+      context: .
+      dockerfile: nibiru-home-tienda-admin-front.Dockerfile
+    container_name: nibiru-home-tienda-admin-front
+    restart: always
+    environment:
+      VIRTUAL_HOST: admin.nibiruhome.store
+    networks:
+      - proxy_red
+
+  banco-front:
+    build:
+      context: .
+      dockerfile: nibiru-home-banco-front.Dockerfile
+    container_name: nibiru-home-bank-front
+    restart: always
+    environment:
+      VIRTUAL_HOST: bank.nibiruhome.store
+    networks:
+      - proxy_red
+
+  tienda-cliente-front:
+    build:
+      context: .
+      dockerfile: nibiru-home-tienda-cliente-front.Dockerfile
+    container_name: nibiru-home-tienda-cliente-front
+    restart: always
+    environment:
+      VIRTUAL_HOST: nibiruhome.store
+    networks:
+      - proxy_red
+
+  tienda-back:
+    build:
+      context: .
+      dockerfile: nibiru-home-tienda-back.Dockerfile
+    container_name: nibiru-home-tienda-back
+    restart: always
+    environment:
+      VIRTUAL_HOST: api.nibiruhome.store
+      VIRTUAL_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb-tienda-nibiru-home:3306/nibiru-home
+      SPRING_DATASOURCE_USERNAME: nibiruHome
+      SPRING_DATASOURCE_PASSWORD: nibiruHome
+    depends_on:
+      mariadb-tienda:
+        condition: service_healthy
+    networks:
+      - proxy_red
+
+  banco-back:
+    build:
+      context: .
+      dockerfile: nibiru-home-banco-back.Dockerfile
+    container_name: nibiru-home-bank-back
+    restart: always
+    environment:
+      VIRTUAL_HOST: api.bank.nibiruhome.store
+      VIRTUAL_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb-banco-nibiru-home:3306/nibirubank
+      SPRING_DATASOURCE_USERNAME: nibiruHome
+      SPRING_DATASOURCE_PASSWORD: nibiruHome
+    depends_on:
+      mariadb-banco:
+        condition: service_healthy
+    networks:
+      - proxy_red
+
+  mariadb-banco:
+    image: mariadb:11
+    container_name: mariadb-banco-nibiru-home
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: root1234
+      MARIADB_DATABASE: nibirubank
+      MARIADB_USER: nibiruHome
+      MARIADB_PASSWORD: nibiruHome
+    volumes:
+      - mariadb_banco_data:/var/lib/mysql
+    networks:
+      - proxy_red
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb -u root -proot1234 -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  mariadb-tienda:
+    image: mariadb:11
+    container_name: mariadb-tienda-nibiru-home
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: root1234
+      MARIADB_DATABASE: nibiru-home
+      MARIADB_USER: nibiruHome
+      MARIADB_PASSWORD: nibiruHome
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - proxy_red
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb -u root -proot1234 -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  proxy_red:
+
+volumes:
+  mariadb_data:
+  mariadb_banco_data:
